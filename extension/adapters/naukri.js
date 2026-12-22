@@ -153,6 +153,9 @@
     const fromAurus = isAurus ? parseAurusFromText() : {};
 
     const roleSelectors = [
+      '[style*="view-transition-name: job-title"]',
+      '[style*="view-transition-name:job-title"]',
+      '[class*="text-headline24"]',
       'h1[class*="jd-header-title"]',
       'h1[class*="title"]',
       "h1",
