@@ -116,7 +116,16 @@
       }
     }
 
-    // Fallback 2: "Location: <City>" line inside JD
+    // Fallback 2: explicit role label inside JD text
+    if (!out.role) {
+      const roleMatch = raw.match(/\b(?:job title|role title|position|opportunity description)\s*[:\-]?\s*([^\r\n|]{4,80})/i);
+      if (roleMatch) {
+        const candidate = roleMatch[1].trim();
+        if (isUsableText(candidate)) out.role = candidate;
+      }
+    }
+
+    // Fallback 3: "Location: <City>" line inside JD
     const locMatch = raw.match(/\bLocation\s*:\s*([^\r\n|]{2,60})/i);
     if (locMatch) {
       out.location = locMatch[1].trim();
@@ -148,15 +157,21 @@
       'h1[class*="title"]',
       "h1",
       'h2[class*="title"]',
+      "h2",
+      "h3",
     ];
+    const NON_ROLE_HEADING_RE = /^(job description|all about us|about us|about the company|key skills|skills|expertise|role summary|overview|required skills|responsibilities|qualifications|social links|apply|quick apply|similar jobs|recommended jobs|benefits|perks)/i;
     let role = isUsableText(ld.role) ? ld.role : "";
     if (!role) {
       for (const sel of roleSelectors) {
-        const txt = cleanText(document.querySelector(sel));
-        if (isUsableText(txt)) {
-          role = txt;
-          break;
+        for (const node of document.querySelectorAll(sel)) {
+          const txt = cleanText(node);
+          if (isUsableText(txt) && txt.length >= 4 && txt.length <= 100 && !NON_ROLE_HEADING_RE.test(txt)) {
+            role = txt;
+            break;
+          }
         }
+        if (role) break;
       }
     }
     if (!role) role = fromTitle.role || fromAurus.role || fromSlug.role || "";
