@@ -78,10 +78,49 @@
     return {};
   }
 
+  function parseAurusFromText() {
+    // Naukri Aurus (Next.js) renders clean lines in document.body.innerText:
+    //   Job\n<Company>\n<rating>\n<industry>\n<Role>\n...
+    const raw = (document.body && document.body.innerText ? document.body.innerText : "").trim();
+    if (!raw) return {};
+    const lines = raw.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+    const out = {};
+
+    const jobIdx = lines.findIndex((l) => /^job$/i.test(l));
+    if (jobIdx >= 0 && lines[jobIdx + 1]) {
+      const comp = lines[jobIdx + 1];
+      if (isUsableText(comp) && comp.length <= 80 && !/^(job description|apply|quick apply)/i.test(comp)) {
+        out.company = comp;
+      }
+      // Scan next few lines for role (skip rating like "4.4", review count, and short tags)
+      for (let i = jobIdx + 2; i < Math.min(jobIdx + 8, lines.length); i++) {
+        const line = lines[i];
+        if (/^\d+(\.\d+)?$/.test(line)) continue;
+        if (/star|reviews?|\d+\s*y(ea)?rs?|not disclosed|₹|\bago\b|apply|save|share/i.test(line)) continue;
+        if (/^(it services|software|internet|fintech|consulting|banking|financial|healthcare|analytics)/i.test(line)) continue;
+        if (line.length >= 4 && line.length <= 100 && isUsableText(line)) {
+          out.role = line;
+          break;
+        }
+      }
+    }
+
+    const jdIdx = raw.search(/\bJob Description\b/i);
+    if (jdIdx >= 0) {
+      out.jd = raw.slice(jdIdx, jdIdx + 20000).trim();
+    } else if (raw.length > 200) {
+      out.jd = raw.slice(0, 20000).trim();
+    }
+
+    return out;
+  }
+
   function extractJobData(buttonEl) {
     const ld = readJsonLdJob();
     const fromTitle = parseFromTitle();
     const fromSlug = parseFromUrlSlug();
+    const isAurus = window.location.pathname.includes("/aurus/");
+    const fromAurus = isAurus ? parseAurusFromText() : {};
 
     const roleSelectors = [
       'h1[class*="jd-header-title"]',
@@ -99,7 +138,7 @@
         }
       }
     }
-    if (!role) role = fromTitle.role || fromSlug.role || "";
+    if (!role) role = fromTitle.role || fromAurus.role || fromSlug.role || "";
 
     const companySelectors = [
       '[class*="jd-header-comp-name"] a',
@@ -113,13 +152,13 @@
     if (!company) {
       for (const sel of companySelectors) {
         const txt = cleanText(document.querySelector(sel));
-        if (txt && txt.length <= 80) {
+        if (txt && txt.length <= 80 && isUsableText(txt)) {
           company = txt;
           break;
         }
       }
     }
-    if (!company) company = fromTitle.company || "";
+    if (!company) company = fromTitle.company || fromAurus.company || "";
 
     let location = ld.location || "";
     if (!location) {
@@ -144,6 +183,7 @@
         break;
       }
     }
+    if (!jd && fromAurus.jd) jd = fromAurus.jd;
 
     const btnText = cleanText(buttonEl);
     const applyType = /company site/i.test(btnText) ? "external" : "naukri";
