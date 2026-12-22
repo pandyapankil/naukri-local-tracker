@@ -1,0 +1,6 @@
+*.csv
+__pycache__/
+*.py[cod]
+*.xpi
+*.zip
+.DS_Store

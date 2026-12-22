@@ -1,0 +1,24 @@
+{
+  "manifest_version": 2,
+  "name": "Naukri Local Tracker",
+  "version": "1.0.0",
+  "description": "Logs Naukri Apply clicks straight to your local tracker.csv receiver on 127.0.0.1:8765.",
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "naukri-local-tracker@localhost"
+    }
+  },
+  "permissions": [
+    "http://127.0.0.1:8765/*"
+  ],
+  "background": {
+    "scripts": ["background.js"]
+  },
+  "content_scripts": [
+    {
+      "matches": ["*://*.naukri.com/*"],
+      "js": ["content.js"],
+      "run_at": "document_idle"
+    }
+  ]
+}
