@@ -57,8 +57,8 @@
   }
 
   function sendApply(payload) {
-    if (!payload.company && !payload.role) {
-      showToast("Job Tracker: couldn't read job title/company", "error");
+    if (!payload.company && !payload.role && !payload.url) {
+      showToast("Job Tracker: couldn't read job details", "error");
       return;
     }
 

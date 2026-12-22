@@ -61,14 +61,21 @@
   }
 
   function parseFromUrlSlug() {
-    // Matches both /job-listings-... and /aurus/job-listings-...
+    // Matches /job-listings-<slug>-<id> and /aurus/job-listings-<slug>-<id>
     const m = window.location.pathname.match(/\/job-listings-(.+?)-\d{6,}$/i);
-    if (!m) return {};
-    const cleaned = m[1].replace(/-\d+-to-\d+-years?$/i, "").replace(/-fresher$/i, "");
-    const words = cleaned.split("-").filter(Boolean);
-    if (!words.length) return {};
-    const pretty = words.map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(" ");
-    return { role: pretty };
+    if (m) {
+      const cleaned = m[1].replace(/-\d+-to-\d+-years?$/i, "").replace(/-fresher$/i, "");
+      const words = cleaned.split("-").filter(Boolean);
+      if (words.length) {
+        return { role: words.map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(" ") };
+      }
+    }
+    // Numeric-only URL: /aurus/job-listings-211226014866
+    const idMatch = window.location.pathname.match(/\/job-listings-(\d{6,})$/i);
+    if (idMatch) {
+      return { role: `Naukri Job ${idMatch[1]}` };
+    }
+    return {};
   }
 
   function extractJobData(buttonEl) {
