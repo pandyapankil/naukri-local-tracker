@@ -36,25 +36,36 @@
     return {};
   }
 
+  const GENERIC_TITLE_RE = /^(naukri|naukri\.com|naukri toptier|naukri aurus|job listings?)$/i;
+
+  function isUsableText(txt) {
+    return Boolean(txt && !GENERIC_TITLE_RE.test(txt.trim()));
+  }
+
   function parseFromTitle() {
-    const title = (document.title || "").replace(/\s*\|\s*Naukri\.com.*$/i, "").replace(/\s*-\s*Naukri\.com.*$/i, "").trim();
-    if (!title) return {};
+    const title = (document.title || "")
+      .replace(/\s*\|\s*Naukri\.com.*$/i, "")
+      .replace(/\s*-\s*Naukri\.com.*$/i, "")
+      .trim();
+    if (!isUsableText(title)) return {};
     // Pattern: "Role - Company - Location - ..."
     const parts = title.split(/\s+-\s+/).map((p) => p.trim()).filter(Boolean);
-    if (parts.length >= 2) {
+    if (parts.length >= 2 && isUsableText(parts[0])) {
       return {
         role: parts[0],
-        company: parts[1],
+        company: isUsableText(parts[1]) ? parts[1] : "",
         location: parts[2] || "",
       };
     }
-    return { role: title };
+    return isUsableText(title) ? { role: title } : {};
   }
 
   function parseFromUrlSlug() {
+    // Matches both /job-listings-... and /aurus/job-listings-...
     const m = window.location.pathname.match(/\/job-listings-(.+?)-\d{6,}$/i);
     if (!m) return {};
-    const words = m[1].split("-").filter(Boolean);
+    const cleaned = m[1].replace(/-\d+-to-\d+-years?$/i, "").replace(/-fresher$/i, "");
+    const words = cleaned.split("-").filter(Boolean);
     if (!words.length) return {};
     const pretty = words.map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(" ");
     return { role: pretty };
@@ -69,12 +80,13 @@
       'h1[class*="jd-header-title"]',
       'h1[class*="title"]',
       "h1",
+      'h2[class*="title"]',
     ];
-    let role = ld.role || "";
+    let role = isUsableText(ld.role) ? ld.role : "";
     if (!role) {
       for (const sel of roleSelectors) {
         const txt = cleanText(document.querySelector(sel));
-        if (txt) {
+        if (isUsableText(txt)) {
           role = txt;
           break;
         }
