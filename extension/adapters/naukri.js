@@ -121,6 +121,23 @@
     }
     if (!location) location = fromTitle.location || "";
 
+    // Capture full job description text (for saving jd.md locally)
+    let jd = "";
+    const jdSelectors = [
+      '[class*="dang-inner-html"]',
+      '[class*="job-desc"]',
+      '[class*="jd-desc"]',
+      'section[class*="styles_job-desc-container"]',
+      "main",
+    ];
+    for (const sel of jdSelectors) {
+      const node = document.querySelector(sel);
+      if (node && node.innerText && node.innerText.trim().length > 120) {
+        jd = node.innerText.trim().slice(0, 20000);
+        break;
+      }
+    }
+
     const btnText = cleanText(buttonEl);
     const applyType = /company site/i.test(btnText) ? "external" : "naukri";
 
@@ -131,6 +148,7 @@
       location,
       url: window.location.href,
       apply_type: applyType,
+      jd,
     };
   }
 

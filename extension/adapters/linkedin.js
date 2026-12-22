@@ -62,6 +62,15 @@
       if (m) company = m[1].trim();
     }
 
+    // Capture full job description text (for saving jd.md locally)
+    let jd = "";
+    const jdNode =
+      scope.querySelector("#job-details, .jobs-description__content, .jobs-description-content__text") ||
+      document.querySelector("#job-details, .jobs-description__content");
+    if (jdNode && jdNode.innerText && jdNode.innerText.trim().length > 120) {
+      jd = jdNode.innerText.trim().slice(0, 20000);
+    }
+
     return {
       source: "LinkedIn",
       company,
@@ -69,6 +78,7 @@
       location,
       url: getCanonicalJobUrl(),
       apply_type: applyType,
+      jd,
     };
   }
 

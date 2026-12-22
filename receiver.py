@@ -15,6 +15,7 @@ import csv
 import datetime
 import json
 import os
+import re
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse, urlunparse
@@ -37,9 +38,53 @@ FILE_LOCK = threading.Lock()
 CONFIG = {
     "csv_path": os.path.abspath("tracker.csv"),
     "default_track": "",
+    "default_resume_dir": "",
+    "save_jd_dir": "",
+    "generic_dir": "",
     "source": "Naukri",
     "follow_up_days": 10,
 }
+
+
+def slugify(text: str) -> str:
+    s = re.sub(r"[^a-z0-9]+", "_", (text or "").lower()).strip("_")
+    return s[:60] or "unknown_company"
+
+
+def save_jd_bundle(company: str, role: str, location: str, url: str, source: str, today: datetime.date, jd: str) -> str:
+    """Create <save_jd_dir>/<company_slug>/jd.md and symlink generic resume files if configured."""
+    base = CONFIG["save_jd_dir"]
+    if not base:
+        return CONFIG["default_resume_dir"]
+
+    slug = slugify(company)
+    folder = os.path.join(base, slug)
+    os.makedirs(folder, exist_ok=True)
+
+    jd_path = os.path.join(folder, "jd.md")
+    if jd and not os.path.exists(jd_path):
+        header = (
+            f"# {company} — {role}\n\n"
+            f"- **Source:** {source}\n"
+            f"- **Applied Date:** {today.isoformat()}\n"
+            f"- **Location:** {location or 'Not listed'}\n"
+            f"- **Resume Used:** {CONFIG['default_resume_dir'] or 'generic'} (symlinked)\n"
+            f"- **URL:** {url}\n\n"
+            f"## Job Description\n\n{jd.strip()}\n"
+        )
+        with open(jd_path, "w", encoding="utf-8") as f:
+            f.write(header)
+
+    generic_dir = CONFIG["generic_dir"]
+    if generic_dir and os.path.isdir(generic_dir):
+        for fname in ("ppandya.pdf", "ppandya.md"):
+            src = os.path.join(generic_dir, fname)
+            dst = os.path.join(folder, fname)
+            if os.path.exists(src) and not os.path.exists(dst) and not os.path.islink(dst):
+                rel = os.path.relpath(src, folder)
+                os.symlink(rel, dst)
+
+    return slug
 
 
 def clean_url(raw: str) -> str:
@@ -126,6 +171,7 @@ class ReceiverHandler(BaseHTTPRequestHandler):
         location = (data.get("location") or "").strip()
         source = (data.get("source") or CONFIG["source"]).strip()
         apply_type = (data.get("apply_type") or "apply").strip()
+        jd = (data.get("jd") or "").strip()
 
         if not company and not role:
             self._send_json(400, {"ok": False, "error": "missing_company_and_role"})
@@ -145,9 +191,13 @@ class ReceiverHandler(BaseHTTPRequestHandler):
 
             today = datetime.date.today()
             followup = today + datetime.timedelta(days=CONFIG["follow_up_days"])
+            resume_dir = save_jd_bundle(company, role, location, url, source, today, jd) if jd else CONFIG["default_resume_dir"]
+
             notes_parts = []
             if location:
                 notes_parts.append(location)
+            if CONFIG["default_resume_dir"] == "generic" or (jd and CONFIG["generic_dir"]):
+                notes_parts.append("generic resume (symlinked)" if jd and CONFIG["generic_dir"] else "generic resume")
             if url:
                 notes_parts.append(url)
             if apply_type == "external":
@@ -161,7 +211,7 @@ class ReceiverHandler(BaseHTTPRequestHandler):
                 "applied_date": today.isoformat(),
                 "last_contact": today.isoformat(),
                 "next_action": f"Follow up after {followup.isoformat()} if silent",
-                "resume_dir": "",
+                "resume_dir": resume_dir,
                 "source": source,
                 "notes": " | ".join(notes_parts),
             }
@@ -177,12 +227,15 @@ class ReceiverHandler(BaseHTTPRequestHandler):
 
 
 def parse_args() -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description="Local CSV receiver for Naukri Local Tracker.")
+    parser = argparse.ArgumentParser(description="Local CSV receiver for Naukri & LinkedIn Local Tracker.")
     parser.add_argument("--csv", default="tracker.csv", help="Path to output CSV file (default: ./tracker.csv)")
     parser.add_argument("--host", default="127.0.0.1", help="Bind host (default: 127.0.0.1)")
     parser.add_argument("--port", type=int, default=8765, help="Bind port (default: 8765)")
     parser.add_argument("--track", default="", help="Default value for the 'track' column (optional)")
-    parser.add_argument("--source", default="Naukri", help="Value for the 'source' column (default: Naukri)")
+    parser.add_argument("--resume-dir", default="", help="Default value for 'resume_dir' when no JD folder is created (e.g. generic)")
+    parser.add_argument("--save-jd-dir", default="", help="Optional base directory to save <company>/jd.md on each apply")
+    parser.add_argument("--generic-dir", default="", help="Optional generic resume folder to symlink into each new JD folder")
+    parser.add_argument("--source", default="Naukri", help="Fallback value for the 'source' column (default: Naukri)")
     parser.add_argument("--follow-up-days", type=int, default=10, help="Days until follow-up reminder (default: 10)")
     return parser.parse_args()
 
@@ -191,6 +244,9 @@ def main() -> None:
     args = parse_args()
     CONFIG["csv_path"] = os.path.abspath(os.path.expanduser(args.csv))
     CONFIG["default_track"] = args.track
+    CONFIG["default_resume_dir"] = args.resume_dir
+    CONFIG["save_jd_dir"] = os.path.abspath(os.path.expanduser(args.save_jd_dir)) if args.save_jd_dir else ""
+    CONFIG["generic_dir"] = os.path.abspath(os.path.expanduser(args.generic_dir)) if args.generic_dir else ""
     CONFIG["source"] = args.source
     CONFIG["follow_up_days"] = args.follow_up_days
 
