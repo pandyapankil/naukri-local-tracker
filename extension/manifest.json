@@ -1,8 +1,8 @@
 {
   "manifest_version": 2,
-  "name": "Naukri Local Tracker",
-  "version": "1.0.0",
-  "description": "Logs Naukri Apply clicks straight to your local tracker.csv receiver on 127.0.0.1:8765.",
+  "name": "Local Job Tracker (Naukri + LinkedIn)",
+  "version": "1.1.0",
+  "description": "Logs Naukri & LinkedIn Apply clicks straight to your local tracker.csv receiver on 127.0.0.1:8765.",
   "browser_specific_settings": {
     "gecko": {
       "id": "naukri-local-tracker@localhost"
@@ -17,7 +17,12 @@
   "content_scripts": [
     {
       "matches": ["*://*.naukri.com/*"],
-      "js": ["content.js"],
+      "js": ["common.js", "adapters/naukri.js"],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": ["*://*.linkedin.com/*"],
+      "js": ["common.js", "adapters/linkedin.js"],
       "run_at": "document_idle"
     }
   ]

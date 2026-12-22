@@ -124,7 +124,8 @@ class ReceiverHandler(BaseHTTPRequestHandler):
         role = (data.get("role") or "").strip()
         url = clean_url(data.get("url") or "")
         location = (data.get("location") or "").strip()
-        apply_type = (data.get("apply_type") or "naukri").strip()
+        source = (data.get("source") or CONFIG["source"]).strip()
+        apply_type = (data.get("apply_type") or "apply").strip()
 
         if not company and not role:
             self._send_json(400, {"ok": False, "error": "missing_company_and_role"})
@@ -161,7 +162,7 @@ class ReceiverHandler(BaseHTTPRequestHandler):
                 "last_contact": today.isoformat(),
                 "next_action": f"Follow up after {followup.isoformat()} if silent",
                 "resume_dir": "",
-                "source": CONFIG["source"],
+                "source": source,
                 "notes": " | ".join(notes_parts),
             }
 
