@@ -1,6 +1,7 @@
 (() => {
   const { cleanText, shouldSkipDuplicateClick, sendApply } = window.__localJobTracker;
-  const APPLY_LABEL_RE = /^(apply|apply on company site|quick apply|easy apply)$/i;
+  const APPLY_LABEL_RE = /^(apply|apply now|apply on company site|quick apply|easy apply)$/i;
+  const APPLY_SLIDER_RE = /\b(quick apply|easy apply|apply on company site|apply now)\b/i;
 
   function readJsonLdJob() {
     const scripts = document.querySelectorAll('script[type="application/ld+json"]');
@@ -94,12 +95,23 @@
     if (!target || !target.closest) return null;
     const candidate = target.closest("button, a, [role='button']");
     if (!candidate) return null;
+    if (candidate.disabled || candidate.getAttribute("aria-disabled") === "true") return null;
 
     const label = cleanText(candidate);
+    // Exact button label match
     if (APPLY_LABEL_RE.test(label)) return candidate;
 
+    // Naukri Next.js animated button contains multiple sliding spans (e.g. "Quick applyApplied")
+    if (label.length <= 64 && APPLY_SLIDER_RE.test(label)) return candidate;
+
+    // Check individual child spans inside animated buttons
+    const spans = candidate.querySelectorAll("span");
+    for (const s of spans) {
+      if (APPLY_LABEL_RE.test(cleanText(s))) return candidate;
+    }
+
     const idAndClass = `${candidate.id || ""} ${candidate.className || ""}`;
-    if (/\bapply\b/i.test(idAndClass) && /apply/i.test(label) && label.length <= 32) {
+    if (/\bapply\b/i.test(idAndClass) && /apply/i.test(label) && label.length <= 64) {
       return candidate;
     }
     return null;
