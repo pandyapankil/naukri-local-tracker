@@ -36,8 +36,34 @@
     return {};
   }
 
+  function parseFromTitle() {
+    const title = (document.title || "").replace(/\s*\|\s*Naukri\.com.*$/i, "").replace(/\s*-\s*Naukri\.com.*$/i, "").trim();
+    if (!title) return {};
+    // Pattern: "Role - Company - Location - ..."
+    const parts = title.split(/\s+-\s+/).map((p) => p.trim()).filter(Boolean);
+    if (parts.length >= 2) {
+      return {
+        role: parts[0],
+        company: parts[1],
+        location: parts[2] || "",
+      };
+    }
+    return { role: title };
+  }
+
+  function parseFromUrlSlug() {
+    const m = window.location.pathname.match(/\/job-listings-(.+?)-\d{6,}$/i);
+    if (!m) return {};
+    const words = m[1].split("-").filter(Boolean);
+    if (!words.length) return {};
+    const pretty = words.map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(" ");
+    return { role: pretty };
+  }
+
   function extractJobData(buttonEl) {
     const ld = readJsonLdJob();
+    const fromTitle = parseFromTitle();
+    const fromSlug = parseFromUrlSlug();
 
     const roleSelectors = [
       'h1[class*="jd-header-title"]',
@@ -54,29 +80,34 @@
         }
       }
     }
+    if (!role) role = fromTitle.role || fromSlug.role || "";
 
     const companySelectors = [
       '[class*="jd-header-comp-name"] a',
       '[class*="jd-header-comp-name"]',
       'a[class*="comp-name"]',
       '[class*="comp-name"]',
+      'a[href*="-jobs-careers-"]',
+      'a[href*="/company/"]',
     ];
     let company = ld.company || "";
     if (!company) {
       for (const sel of companySelectors) {
         const txt = cleanText(document.querySelector(sel));
-        if (txt) {
+        if (txt && txt.length <= 80) {
           company = txt;
           break;
         }
       }
     }
+    if (!company) company = fromTitle.company || "";
 
     let location = ld.location || "";
     if (!location) {
       const locNode = document.querySelector('[class*="jhc__location"], [class*="locWdth"], [class*="location"]');
       location = cleanText(locNode);
     }
+    if (!location) location = fromTitle.location || "";
 
     const btnText = cleanText(buttonEl);
     const applyType = /company site/i.test(btnText) ? "external" : "naukri";
