@@ -105,11 +105,32 @@
       }
     }
 
+    // Fallback 1: "All about us\n<Company>" section (present on Naukri Aurus / TopTier pages)
+    if (!out.company) {
+      const aboutIdx = lines.findIndex((l) => /^(all about us|about the company)$/i.test(l));
+      if (aboutIdx >= 0 && lines[aboutIdx + 1]) {
+        const comp = lines[aboutIdx + 1];
+        if (isUsableText(comp) && comp.length <= 80) {
+          out.company = comp;
+        }
+      }
+    }
+
+    // Fallback 2: "Location: <City>" line inside JD
+    const locMatch = raw.match(/\bLocation\s*:\s*([^\r\n|]{2,60})/i);
+    if (locMatch) {
+      out.location = locMatch[1].trim();
+    }
+
+    // Capture JD body, stopping before footer boilerplate if present
     const jdIdx = raw.search(/\bJob Description\b/i);
-    if (jdIdx >= 0) {
-      out.jd = raw.slice(jdIdx, jdIdx + 20000).trim();
-    } else if (raw.length > 200) {
-      out.jd = raw.slice(0, 20000).trim();
+    let jdBody = jdIdx >= 0 ? raw.slice(jdIdx) : raw;
+    const footerIdx = jdBody.search(/\b(Social links|All trademarks are the property)\b/i);
+    if (footerIdx > 100) {
+      jdBody = jdBody.slice(0, footerIdx);
+    }
+    if (jdBody.trim().length > 120) {
+      out.jd = jdBody.slice(0, 20000).trim();
     }
 
     return out;
@@ -165,7 +186,7 @@
       const locNode = document.querySelector('[class*="jhc__location"], [class*="locWdth"], [class*="location"]');
       location = cleanText(locNode);
     }
-    if (!location) location = fromTitle.location || "";
+    if (!location) location = fromTitle.location || fromAurus.location || "";
 
     // Capture full job description text (for saving jd.md locally)
     let jd = "";
